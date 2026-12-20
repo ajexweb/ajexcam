@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DECIMEN - High Speed Fountain QR</title>
+
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* === STYLE GUIDE & VISUAL SYSTEM === */
+        :root {
+            --primary-blue: #5A8BFF;
+            --accent-purple: #9D5CFF;
+            --success-green: #22C55E;
+            --danger-red: #ff3b69;
+            --warning-yellow: #f59e0b;
+            --dark-bg: #0D1117;
+            --card-bg: #151A23;
+            --text-primary: #E6EAF1;
+            --text-secondary: #8B95A7;
+            --font-heading: 'Orbitron', sans-serif;
+            --font-body: 'Inter', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body { background-color: var(--dark-bg); color: var(--text-primary); font-family: var(--font-body); display: flex; justify-content: center; min-height: 100vh; overflow: hidden; }
+
+        .app-container { width: 100%; max-width: 420px; height: 100vh; background-color: var(--dark-bg); display: flex; flex-direction: column; position: relative; border-left: 1px solid rgba(255,255,255,0.05); border-right: 1px solid rgba(255,255,255,0.05); }
+
+        .app-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; font-family: var(--font-heading); border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;}
+        .header-title { font-size: 14px; font-weight: 700; letter-spacing: 1px; color: var(--text-primary); }
+        .icon-btn { background: none; border: none; color: var(--text-secondary); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: color 0.2s;}
+        .icon-btn:active { color: var(--primary-blue); }
+
+        .screen { display: none; flex-direction: column; flex: 1; padding: 0 20px 20px 20px; overflow-y: auto; animation: fade-in 0.3s ease-out; }
+        .screen.active { display: flex; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Typography */
+        h1, h2, h3 { font-family: var(--font-heading); }
+        
+        /* Buttons */
+        .btn-group { display: flex; gap: 15px; width: 100%; flex-direction: column;}
+        .btn { padding: 18px 10px; border-radius: 8px; font-family: var(--font-heading); font-size: 14px; font-weight: 700; text-align: center; cursor: pointer; border: none; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; }
+        
+        .btn-primary { background: linear-gradient(135deg, var(--primary-blue), var(--accent-purple)); color: #fff; box-shadow: 0 4px 15px rgba(90, 139, 255, 0.2); }
+        .btn-primary:active { transform: scale(0.96); box-shadow: 0 2px 10px rgba(90, 139, 255, 0.4); }
+        
+        .btn-secondary { background: var(--card-bg); color: var(--text-primary); border: 1px solid rgba(255,255,255,0.1); }
+        .btn-secondary:active { background: rgba(255,255,255,0.05); transform: scale(0.96); }
+        
+        .btn-danger { background: transparent; border: 1px solid rgba(255, 59, 105, 0.3); color: var(--danger-red); margin-top: 15px;}
+        .btn-danger:active { background: rgba(255, 59, 105, 0.1); }
+
+        /* Scanner/Broadcaster Frame */
+        .scanner-container { position: relative; width: 100%; aspect-ratio: 1; margin-bottom: 15px; display: flex; justify-content: center; align-items: center; background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 0 30px rgba(90, 139, 255, 0.1); }
+        
+        canvas, video { width: 90%; height: 90%; object-fit: contain; z-index: 2; background: #fff; padding: 5px; border-radius: 5px; }
+
+        .status-badge { text-align: center; font-size: 12px; color: var(--primary-blue); margin-bottom: 20px; display: flex; justify-content: center; align-items: center; gap: 8px; font-weight: 600; text-transform: uppercase;}
+        .status-badge.green { color: var(--success-green); }
+        .status-badge.yellow { color: var(--warning-yellow); }
+        .dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; box-shadow: 0 0 8px currentColor; animation: pulse 1s infinite alternate; }
+
+        @keyframes pulse { from { opacity: 0.4; } to { opacity: 1; } }
+
+        /* Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--card-bg); padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 15px; }
+        .stat-box { display: flex; flex-direction: column; gap: 3px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px; border-left: 2px solid var(--primary-blue);}
+        .stat-label { font-size: 9px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-val { font-size: 13px; font-family: var(--font-heading); color: var(--text-primary); font-weight: 700; }
+
+        /* Progress Bar */
+        .progress-container { grid-column: span 2; margin-top: 5px; }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 10px; text-transform: uppercase; }
+        .progress-track { width: 100%; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-purple), var(--primary-blue)); transition: width 0.1s linear; }
+
+        /* Upload Area */
+        .upload-area { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 2px dashed rgba(90, 139, 255, 0.4); border-radius: 12px; margin: 20px 0; cursor: pointer; background: rgba(90, 139, 255, 0.05); transition: all 0.3s; }
+        .upload-area:active { background: rgba(90, 139, 255, 0.15); }
+        .upload-area svg { width: 50px; height: 50px; fill: var(--primary-blue); margin-bottom: 15px; filter: drop-shadow(0 0 10px rgba(90, 139, 255, 0.5));}
+        input[type="file"] { display: none; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- 01. HOMEPAGE -->
+        <div id="home-screen" class="screen active">
+            <div class="app-header" style="border:none;">
+                <div class="header-title" style="font-size: 18px; text-align: center; width: 100%;">DECIMEN.CORE <span style="color:var(--primary-blue)">v3.0</span></div>
+            </div>
+
+            <div style="text-align: center; margin-bottom: 40px;">
+                <h2 style="font-size: 22px; margin-bottom: 10px;">HIGH-SPEED<br>AIR-GAPPED TRANSFER</h2>
+                <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.6;">Utilizing High-Density Matrix Encoding<br>& Pre-rendered 60 FPS streaming.</p>
+            </div>
+
+            <div class="btn-group" style="margin-top: auto; margin-bottom: 30px;">
+                <button class="btn btn-primary" onclick="openSender()">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                    BROADCAST FILE
+                </button>
+                <button class="btn btn-secondary" onclick="openReceiver()">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2z"/></svg>
+                    SCAN & RECEIVE
+                </button>
+            </div>
+        </div>
+
+        <!-- 02. SENDER / BROADCASTER -->
+        <div id="sender-ui" class="screen">
+            <div class="app-header">
+                <button class="icon-btn" onclick="resetApp()">&#10094; Back</button>
+                <div class="header-title">BROADCASTER</div>
+                <div style="width: 50px;"></div>
+            </div>
+
+            <label for="file-input" class="upload-area" id="upload-box">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                <h3 style="color: var(--primary-blue); font-size: 16px; margin-bottom: 5px;">SELECT FILE</h3>
+                <span style="color: var(--text-secondary); font-size: 11px;">Optimized for images & documents</span>
+            </label>
+            <input type="file" id="file-input" onchange="startEncoding(event)">
+
+            <div id="encoding-ui" class="hidden" style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+                <div class="dot" style="width: 30px; height: 30px; margin-bottom: 20px; background: var(--warning-yellow);"></div>
+                <h3 style="color: var(--warning-yellow);">PRE-RENDERING CHUNKS...</h3>
+                <p style="color: var(--text-secondary); font-size: 12px; margin-top: 10px; text-align: center;">Processing high-density frames for 60 FPS broadcast. Please wait.</p>
+                <div class="progress-track" style="margin-top: 20px; width: 80%;"><div class="progress-fill" id="render-progress" style="background: var(--warning-yellow);"></div></div>
+            </div>
+
+            <div id="broadcasting-ui" class="hidden">
+                <div class="scanner-container">
+                    <canvas id="qr-display-canvas"></canvas>
+                </div>
+                
+                <div class="status-badge"><div class="dot"></div> Transmitting Stream</div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <span class="stat-label">File Size</span>
+                        <span class="stat-val" id="s-size">0 KB</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Payload / Frame</span>
+                        <span class="stat-val" style="color: var(--warning-yellow);">1,024 Bytes</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Total Frames</span>
+                        <span class="stat-val" id="s-chunks">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Broadcast FPS</span>
+                        <span class="stat-val" id="s-fps" style="color: var(--success-green);">0 FPS</span>
+                    </div>
+                </div>
+
+                <button class="btn btn-danger" onclick="resetApp()">STOP BROADCAST</button>
+            </div>
+        </div>
+
+        <!-- 03. RECEIVER / SCANNER -->
+        <div id="receiver-ui" class="screen">
+            <div class="app-header">
+                <button class="icon-btn" onclick="resetApp()">&#10094; Back</button>
+                <div class="header-title">SCANNER</div>
+                <div style="width: 50px;"></div>
+            </div>
+
+            <div class="scanner-container" style="border: 2px solid var(--primary-blue);">
+                <video id="cam-feed" autoplay playsinline muted></video>
+                <canvas id="scan-canvas" class="hidden"></canvas>
+            </div>
+            
+            <div class="status-badge green" id="r-status-badge"><div class="dot"></div> Awaiting Signal...</div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <span class="stat-label">Camera Scan FPS</span>
+                    <span class="stat-val" id="r-fps" style="color: var(--warning-yellow);">0 FPS</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Goodput (Data/Sec)</span>
+                    <span class="stat-val" id="r-speed">0 KB/s</span>
+                </div>
+                
+                <div class="progress-container">
+                    <div class="progress-header">
+                        <span style="color: var(--text-secondary);" id="r-status">ASSEMBLING DATA</span>
+                        <span id="r-progress-text" style="color: var(--primary-blue); font-weight: bold;">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="r-progress-bar"></div>
+                    </div>
+                    <div class="progress-header" style="margin-top:8px; margin-bottom:0;">
+                        <span style="color: var(--text-secondary);">BLOCKS CAPTURED</span>
+                        <span id="r-chunks-text" style="color: var(--text-primary); font-family: var(--font-heading);">0 / 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-danger" onclick="resetApp()">CANCEL TRANSFER</button>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // System Config
+        const CHUNK_SIZE = 1024; // Massive 1KB chunks per frame! (Creates the static look)
+        let sessionID = Math.random().toString(36).substr(2, 4).toUpperCase(); 
+
+        // Navigation
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+        function openSender() { switchScreen('sender-ui'); }
+        function openReceiver() { switchScreen('receiver-ui'); initCamera(); }
+        function resetApp() { location.reload(); }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        // ==========================================
+        //    SENDER: HIGH-SPEED PRE-RENDER ENGINE
+        // ==========================================
+        let preRenderedFrames = [];
+        let isBroadcasting = false;
+        let currentIdx = 0;
+        let sFrames = 0, sLastTime = performance.now();
+        let displayCtx;
+
+        async function startEncoding(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            document.getElementById('upload-box').classList.add('hidden');
+            document.getElementById('encoding-ui').classList.remove('hidden');
+            
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const base64Data = e.target.result;
+                const payload = file.name + ":::" + base64Data;
+                
+                // 1. Break into large chunks
+                let rawChunks = [];
+                for (let i = 0; i < payload.length; i += CHUNK_SIZE) {
+                    rawChunks.push(payload.substring(i, i + CHUNK_SIZE));
+                }
+                const totalChunks = rawChunks.length;
+                
+                // 2. Pre-render all QR codes into memory canvases
+                preRenderedFrames = [];
+                for (let i = 0; i < totalChunks; i++) {
+                    const qrData = `FQT2|${sessionID}|${totalChunks}|${i}|${rawChunks[i]}`;
+                    
+                    // Generate onto an offscreen canvas
+                    let offscreenCanvas = document.createElement('canvas');
+                    await new Promise((resolve) => {
+                        QRCode.toCanvas(offscreenCanvas, qrData, {
+                            errorCorrectionLevel: 'L', // Low ECC allows more data, we rely on speed to resend missing frames
+                            margin: 1,
+                            scale: 4,
+                            color: { dark: "#000000", light: "#ffffff" }
+                        }, (err) => {
+                            if(err) console.error(err);
+                            resolve();
+                        });
+                    });
+                    
+                    preRenderedFrames.push(offscreenCanvas);
+                    
+                    // Update render progress
+                    document.getElementById('render-progress').style.width = `${((i+1)/totalChunks)*100}%`;
+                    
+                    // Small yield to UI thread so it doesn't freeze
+                    if (i % 5 === 0) await new Promise(r => setTimeout(r, 1));
+                }
+
+                // 3. Start Broadcast UI
+                document.getElementById('s-size').innerText = formatBytes(file.size);
+                document.getElementById('s-chunks').innerText = totalChunks;
+                
+                document.getElementById('encoding-ui').classList.add('hidden');
+                document.getElementById('broadcasting-ui').classList.remove('hidden');
+                
+                const dCanvas = document.getElementById('qr-display-canvas');
+                // Set display canvas size to match generated QRs
+                dCanvas.width = preRenderedFrames[0].width;
+                dCanvas.height = preRenderedFrames[0].height;
+                displayCtx = dCanvas.getContext('2d');
+                
+                isBroadcasting = true;
+                broadcastLoop(); 
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 60FPS BLISTERING FAST BROADCAST LOOP
+        function broadcastLoop() {
+            if (!isBroadcasting) return;
+
+            // Draw pre-rendered frame instantly
+            displayCtx.drawImage(preRenderedFrames[currentIdx], 0, 0);
+
+            // FPS Calculation
+            sFrames++;
+            let now = performance.now();
+            if (now - sLastTime >= 1000) {
+                document.getElementById('s-fps').innerText = sFrames + " FPS";
+                sFrames = 0;
+                sLastTime = now;
+            }
+
+            // Shuffle Algorithm: Instead of going 1,2,3,4 linearly, we jump around to 
+            // ensure missing frames are caught faster by the scanner.
+            // Using a simple prime step ensures we hit every frame before repeating.
+            const primeStep = getPrimeStep(preRenderedFrames.length);
+            currentIdx = (currentIdx + primeStep) % preRenderedFrames.length;
+
+            // requestAnimationFrame runs at monitor refresh rate (usually 60fps)
+            requestAnimationFrame(broadcastLoop);
+        }
+
+        // Helper for pseudo-random shuffling broadcast
+        function getPrimeStep(total) {
+            const primes = [3, 7, 11, 17, 23, 31, 41, 47];
+            for (let p of primes) {
+                if (total % p !== 0) return p;
+            }
+            return 1; // Fallback
+        }
+
+        // ==========================================
+        //    RECEIVER: HIGH-SPEED SCANNER
+        // ==========================================
+        let videoStream = null;
+        let isScanning = false;
+        let receivedMap = new Map();
+        let expectedTotal = 0;
+        let rxSession = null;
+        
+        let rFrames = 0, rLastTime = performance.now();
+        let bytesReceivedThisSec = 0;
+
+        async function initCamera() {
+            const video = document.getElementById('cam-feed');
+            try {
+                // Requesting lower resolution for faster processing by JS. 
+                // Too high resolution kills jsQR FPS.
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: "environment", width: { ideal: 480 }, height: { ideal: 480 } } 
+                });
+                video.srcObject = videoStream;
+                video.setAttribute("playsinline", true);
+                video.play();
+                
+                isScanning = true;
+                requestAnimationFrame(scanLoop);
+            } catch (err) {
+                alert("Camera Error: Please grant permission.");
+            }
+        }
+
+        function scanLoop() {
+            if (!isScanning) return;
+
+            const video = document.getElementById('cam-feed');
+            const hCanvas = document.getElementById('scan-canvas');
+            const ctx = hCanvas.getContext('2d', { willReadFrequently: true });
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                hCanvas.width = video.videoWidth;
+                hCanvas.height = video.videoHeight;
+                
+                ctx.drawImage(video, 0, 0, hCanvas.width, hCanvas.height);
+                const imgData = ctx.getImageData(0, 0, hCanvas.width, hCanvas.height);
+                
+                // dontInvert saves CPU cycles = Higher FPS
+                const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "dontInvert" });
+
+                // Scanner FPS & Goodput calculation
+                rFrames++;
+                let now = performance.now();
+                if (now - rLastTime >= 1000) {
+                    document.getElementById('r-fps').innerText = rFrames + " FPS";
+                    document.getElementById('r-speed').innerText = formatBytes(bytesReceivedThisSec) + "/s";
+                    rFrames = 0;
+                    bytesReceivedThisSec = 0;
+                    rLastTime = now;
+                }
+
+                if (code && code.data) { processQRData(code.data); }
+            }
+            requestAnimationFrame(scanLoop);
+        }
+
+        function processQRData(dataStr) {
+            // Check protocol header
+            if (!dataStr.startsWith("FQT2|")) return;
+            
+            const parts = dataStr.split('|');
+            if (parts.length < 5) return;
+
+            const incSession = parts[1];
+            const total = parseInt(parts[2]);
+            const index = parseInt(parts[3]);
+            const payload = parts.slice(4).join('|');
+
+            // Handle New Transfer Session
+            if (rxSession !== incSession) {
+                rxSession = incSession;
+                expectedTotal = total;
+                receivedMap.clear();
+                
+                document.getElementById('r-status-badge').innerHTML = `<div class="dot"></div> Intercepting Stream...`;
+                document.getElementById('r-status-badge').style.color = "var(--primary-blue)";
+            }
+
+            // Save chunk if we don't have it yet
+            if (!receivedMap.has(index)) {
+                receivedMap.set(index, payload);
+                bytesReceivedThisSec += payload.length; // Approximate goodput
+                updateProgress();
+            }
+        }
+
+        function updateProgress() {
+            const count = receivedMap.size;
+            const percent = ((count / expectedTotal) * 100).toFixed(1);
+            
+            document.getElementById('r-chunks-text').innerText = `${count} / ${expectedTotal}`;
+            document.getElementById('r-progress-text').innerText = `${percent}%`;
+            document.getElementById('r-progress-bar').style.width = `${percent}%`;
+
+            if (count === expectedTotal) finishDownload();
+        }
+
+        function finishDownload() {
+            isScanning = false;
+            if (videoStream) videoStream.getTracks().forEach(track => track.stop()); 
+            
+            document.getElementById('r-status-badge').innerHTML = `TRANSFER COMPLETE!`;
+            document.getElementById('r-status-badge').className = "status-badge green";
+            document.getElementById('r-speed').innerText = "0 KB/s";
+
+            // Assemble the file
+            let fullData = "";
+            for (let i = 0; i < expectedTotal; i++) { fullData += receivedMap.get(i); }
+
+            const splitIdx = fullData.indexOf(":::");
+            if (splitIdx !== -1) {
+                const filename = fullData.substring(0, splitIdx);
+                const fileBase64 = fullData.substring(splitIdx + 3);
+                
+                setTimeout(() => {
+                    alert("Download Complete: " + filename);
+                    const a = document.createElement('a');
+                    a.href = fileBase64;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }, 500);
+            }
+        }
+    </script>
+</body>
+</html>
